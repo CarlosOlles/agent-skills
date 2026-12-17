@@ -1,6 +1,6 @@
 ---
 name: planning-and-task-breakdown
-description: Breaks work into ordered tasks. Use when you have a spec or clear requirements and need to break work into implementable tasks. Use when a task feels too large to start, when you need to estimate scope, or when parallel work is possible.
+description: Breaks work into ordered tasks and bootstraps new project backlogs with Tasks.md. Use when you have a spec or clear requirements and need to break work into implementable tasks, initialize a backlog, estimate scope, or identify parallel work.
 ---
 
 # Planning and Task Breakdown
@@ -30,7 +30,7 @@ Before writing any code, operate in read-only mode:
 - Map dependencies between components
 - Note risks and unknowns
 
-**Do NOT write code during planning.** The output is a plan document saved to `tasks/plan.md` and a task list recorded in the task list target (see Output Files; default `tasks/todo.md`), not implementation.
+**Do NOT write application code during planning.** The output is a plan document saved to `tasks/plan.md` and a task list recorded in the task list target (see Output Files; default: a project-local [Tasks.md](https://github.com/BaldissaraMatheus/Tasks.md) board), not implementation.
 
 ### Step 2: Identify the Dependency Graph
 
@@ -78,7 +78,7 @@ Each vertical slice delivers working, testable functionality.
 
 ### Step 4: Write Tasks
 
-Each task follows this structure, whether it lands in the markdown task list or as an item in an external tracker (see Output Files):
+Each task follows this structure, whether it lands in the markdown task list or as an item in an external tracker (see Output Files). Every newly created task starts in `TODO`:
 
 ```markdown
 ## Task [N]: [Short descriptive title]
@@ -95,6 +95,10 @@ Each task follows this structure, whether it lands in the markdown task list or 
 - [ ] Manual check: [description of what to verify]
 
 **Dependencies:** [Task numbers this depends on, or "None"]
+
+**Parent:** [Parent task number, or "None"]
+
+**Children:** [Child task numbers, or "None"]
 
 **Files likely touched:**
 - `src/path/to/file.ts`
@@ -134,6 +138,19 @@ Add explicit checkpoints to the task list target:
 
 If a task is L or larger, it should be broken into smaller tasks. An agent performs best on S and M tasks.
 
+### Converting an Existing Task into a Parent
+
+When an existing large task is split, do not delete it or pretend that the new tickets are unrelated:
+
+1. Keep the original task ID and convert the ticket into an aggregation-only parent.
+2. If it is already active or under review, stop new work on the original, preserve completed work and review evidence in the appropriate children, and return the new parent to `TODO` as part of the same conversion. This is a hierarchy-maintenance exception, not a review verdict.
+3. Create the smaller leaf tickets in `TODO`, give each one a `Parent` reference, and list every direct child on the parent. Record actual execution ordering separately under `Dependencies`.
+4. For a Markdown card, immediately insert the literal word `PARENT` directly after the numeric identifier in its filename, preserving the rest of the filename (for example, `12 PARENT Add reporting.md`). Do not remove the marker when the card changes lanes.
+5. Move any residual acceptance criterion or implementation work into a child. The parent may summarize the aggregate outcome, but must not retain work that an agent would implement or review directly.
+6. Keep the parent in `TODO` until all direct children are `Done`. Then require a `reviewer` to perform and record an aggregate parent review while the parent remains in `TODO`. Only an `APPROVED` verdict permits the orchestrator to roll the parent directly to `Done`. Nested parent tickets obey the same rule, so descendants are reviewed and roll up from the leaves.
+
+Do not treat a parent as a normal executable task. Parentage expresses containment; `Dependencies` expresses scheduling. Avoid duplicate implementation by ensuring every unit of work belongs to one leaf ticket.
+
 **When to break a task down further:**
 - It would take more than one focused session (roughly 2+ hours of agent work)
 - You cannot describe the acceptance criteria in 3 or fewer bullet points
@@ -147,7 +164,7 @@ If a task is L or larger, it should be broken into smaller tasks. An agent perfo
 
 Create the `tasks/` directory if it does not exist.
 
-**Never overwrite an incomplete plan.** Before writing `tasks/plan.md` or `tasks/todo.md`, check whether they already exist and still contain unchecked tasks:
+**Never overwrite an incomplete plan.** Before writing `tasks/plan.md` or initializing or changing the Tasks.md board, check whether they already exist and still contain open tasks:
 
 - Same work being replanned (the user asked to revise or extend this plan) → update the existing files in place.
 - Different work → **stop and ask.** The unchecked tasks may be mid-build in another session. Do not delete, overwrite, or rename the existing files on your own; present the conflict and let the user decide (finish the old plan first, explicitly discard it, or tell you where the new plan should go).
@@ -158,10 +175,25 @@ The same rule applies to an external task list target: never bulk-close or delet
 
 The task list target is where tasks and checkpoints are recorded. It is defined once, here; every other reference in this skill defers to it.
 
-- **Default: a checklist-style markdown file at `tasks/todo.md`.** This is the convention the `/build` command and other downstream tooling expect. Use it unless the project says otherwise.
-- **External tracker:** if the project's agent rules (`CLAUDE.md`, `AGENTS.md`, etc.) or the user designate an issue tracker (e.g. GitHub Issues, Jira, Linear, `bd`/beads), create one tracker item per task instead of writing `tasks/todo.md`. Map the Step 4 structure onto the tracker's fields: acceptance criteria and verification steps in the item body, dependencies via the tracker's linking mechanism (`bd dep add`, "blocked by", etc.). Record Step 5 checkpoints as tracker items too, or as a checklist in the plan document if the tracker has no natural equivalent.
+- **Default for a new or bootstrapped backlog: Tasks.md.** Configure [Tasks.md](https://github.com/BaldissaraMatheus/Tasks.md) as the project's backlog/Kanban manager. Use a project-local task root suitable for mounting as Tasks.md's `/tasks` volume. Represent workflow lanes as directories and create one Markdown card per task or checkpoint; preserve the Step 4 fields in each card. Every bootstrapped board must contain these five lanes, even when one or more are empty: `TODO`, `In Progress`, `To Review`, `In Review`, and `Done`. Create every new task in `TODO`. During project bootstrap, after creating the task root and initial cards, install and start Tasks.md by executing a `docker run` command based on the upstream Docker installation command, with the resolved absolute local task root mounted at `/tasks/` and a persistent project-local config directory mounted at `/config/`. Choose a non-conflicting container name and host port; do not replace, remove, or overwrite an existing container to make room. Record the exact command that was executed, without placeholders, in project documentation or agent rules so the user can run the same command manually afterward. If Docker is unavailable, the daemon is stopped, or the chosen name or port is occupied, do not claim installation succeeded: preserve the initialized backlog, document the exact command that should be run, and report the blocker.
+- **Existing or explicitly designated tracker:** preserve an existing project backlog. If the project's agent rules (`CLAUDE.md`, `AGENTS.md`, etc.) or the user explicitly designate another tracker (for example GitHub Issues, Jira, Linear, or `bd`/beads), use it instead of creating a parallel Tasks.md board. Map the Step 4 structure onto the tracker's fields: acceptance criteria and verification steps in the item body, dependencies via the tracker's linking mechanism (`bd dep add`, "blocked by", etc.). Record Step 5 checkpoints as tracker items too, or as a checklist in the plan document if the tracker has no natural equivalent.
 
 When using an external tracker, note it in `tasks/plan.md` (e.g. "Tasks tracked in Linear project FOO") so downstream steps and future sessions know where to look, and keep the plan document's Task List section as an ordered index of tracker item IDs or links rather than a duplicate checklist.
+
+### Required Workflow
+
+The five statuses `TODO`, `In Progress`, `To Review`, `In Review`, and `Done` must always exist in every bootstrapped backlog. Tasks move forward exactly one status at a time:
+
+`TODO` -> `In Progress` -> `To Review` -> `In Review` -> `Done`
+
+- All tasks start in `TODO`.
+- A backlog worker moves a task to `In Progress` when implementation begins and to `To Review` only after implementation and validation finish.
+- A reviewer moves a `To Review` task to `In Review` before inspecting its implementation.
+- An `APPROVED` review moves the task from `In Review` to `Done`.
+- For executable leaf tickets, a `CHANGES_REQUESTED` review is the only backward transition: prepend the complete review report to the top of the task description, then move the task from `In Review` to `TODO`.
+- Do not skip statuses, combine transitions, or use `Done` before independent approval.
+- Parent aggregation cards are lifecycle exceptions: they remain in `TODO` and are never claimed by a worker. Once all direct children are `Done` and the parent has no residual implementation work, a `reviewer` reviews the aggregate parent without moving it to `In Review`. The reviewer verifies child approvals and evidence, parent acceptance coverage, hierarchy integrity, and absence of residual work, then records `APPROVED`, `CHANGES_REQUESTED`, or `BLOCKED` on the parent. Only `APPROVED` permits the orchestrator's roll-up transition `TODO` -> `Done`; other verdicts leave it in `TODO` and required work must be represented by new or reopened children. Converting an active ticket into a parent returns it to `TODO`; if a child is later reopened, return every affected ancestor from `Done` to `TODO` first. These hierarchy-maintenance transitions do not permit ordinary tasks to skip lanes or review.
+- For an existing or external tracker, preserve its storage mechanism but ensure these statuses exist and map them exactly unless the user explicitly directs otherwise.
 
 ## Plan Document Template
 
@@ -233,8 +265,10 @@ When multiple agents or sessions are available:
 ## Red Flags
 
 - Starting implementation without a written task list
-- Overwriting a `tasks/plan.md` or `tasks/todo.md` that still has unchecked tasks for different work, without asking
-- Writing `tasks/todo.md` when the project has designated an external tracker (or scattering tasks across both)
+- Overwriting a `tasks/plan.md` or an existing Tasks.md board that still has open tasks for different work, without asking
+- Creating a parallel backlog when the project already has a designated tracker
+- Bootstrapping a new backlog without configuring Tasks.md as its Kanban manager
+- Bootstrapping a new Tasks.md backlog without running its project-specific `docker run` command or documenting the exact command for manual reuse
 - Tasks that say "implement the feature" without acceptance criteria
 - No verification steps in the plan
 - All tasks are XL-sized
@@ -248,7 +282,11 @@ Before starting implementation, confirm:
 - [ ] Every task has acceptance criteria
 - [ ] Every task has a verification step
 - [ ] Task dependencies are identified and ordered correctly
-- [ ] Tasks are recorded in the task list target (default `tasks/todo.md`)
+- [ ] Tasks are recorded in the task list target (Tasks.md for a new or bootstrapped backlog)
+- [ ] The five required workflow statuses exist, every new task is in `TODO`, and the permitted transitions are documented
+- [ ] Split tasks have reciprocal parent/child links; Markdown parent filenames contain `PARENT` after the number; parents remain in `TODO` until all children are `Done` and an aggregate parent review is `APPROVED`
+- [ ] The Tasks.md task root and configuration are discoverable to future sessions
+- [ ] For a new Tasks.md backlog, the project-specific `docker run` command was executed successfully, and that exact command was documented; otherwise the command and blocker were documented explicitly
 - [ ] No pre-existing incomplete plan was overwritten without explicit user confirmation
 - [ ] No task touches more than ~5 files
 - [ ] Checkpoints exist between major phases

@@ -138,6 +138,21 @@ In the fresh session, read the rules, spec, plan, task status, and actual `git s
 
 An external harness may automate exit and restart between these boundaries. That loop must treat the artifacts and repository state as the source of truth, preserve human approval gates, and distinguish a completed task from a crashed process. The skill defines the handoff contract; process supervision and model selection belong to the harness.
 
+### Durable Backlog State for Split Tasks
+
+When a large backlog task is split into smaller tickets, persist the hierarchy in the tracker; do not leave it only in conversation context.
+
+- Convert the original ticket into an aggregation-only parent. Keep its identifier, acceptance intent, and history, add an explicit list of child IDs, and add a reciprocal parent ID to every child.
+- Treat conversion as an atomic tracker update. If the original is already active or under review, stop new work on it, preserve completed work and review evidence in the appropriate children, create all children in `TODO`, and move the new parent to `TODO`. Do not leave both the parent and a child claiming the same implementation scope.
+- If tasks are Markdown cards, immediately rename the original card so the literal word `PARENT` appears directly after its numeric task identifier (for example, `12 PARENT Add reporting.md`). Preserve the remainder of the existing filename and keep the marker for the rest of the ticket's lifetime.
+- Keep a parent ticket in `TODO` while any child or descendant is not `Done`. A parent is not implementation work: workers must not claim it, and no agent may move it through `In Progress`, `To Review`, or `In Review`. A reviewer handles it only through the aggregate review defined below, without changing its lane.
+- Each child starts in `TODO` and follows the ordinary workflow independently. Dependencies between children remain explicit; parentage alone is not a dependency or evidence of completion.
+- After every child transition, reconcile its ancestors. Once every direct child is `Done`, all descendant work is therefore complete, and the parent contains no residual implementation work, assign the parent to a `reviewer` for an aggregate review while it remains in `TODO`. The reviewer verifies the hierarchy, child approvals and evidence, coverage of the parent's acceptance intent, and absence of residual work. Record the verdict on the parent.
+- Only after that parent review returns `APPROVED` may the orchestrator close the parent with the special roll-up transition `TODO` -> `Done`. A `CHANGES_REQUESTED` or `BLOCKED` parent stays in `TODO`; create or reopen child tickets for any required implementation and repeat the parent review after they reach `Done`. This aggregation transition is not permission to skip statuses or review for ordinary tasks.
+- If the parent still contains work not represented by a child, create another child and leave the parent in `TODO`. If a completed child is reopened, move every affected ancestor from `Done` back to `TODO` before redispatching the child.
+
+Before a session handoff, record parent/child IDs, current lanes, dependencies, and the next eligible leaf task. Treat the tracker, not a conversational summary or plan checkbox, as authoritative when they disagree.
+
 ## Context Packing Strategies
 
 ### The Brain Dump
